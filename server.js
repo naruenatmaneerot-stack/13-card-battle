@@ -83,11 +83,21 @@ io.on("connection",s=>{
     if(r.players.length<2)return cb({ok:false,error:"ต้องมีอย่างน้อย 2 คน"});
     if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});
     r.deck=deck();
-    r.players.forEach(p=>p.hand=r.deck.splice(0,13));
+    const opening=r.players.map(p=>({player:p,card:takeOpeningNumber(r.deck)}));
+    if(opening.some(x=>!x.card))return cb({ok:false,error:"ไม่พบไพ่ตัวเลขสำหรับจัดลำดับผู้เล่น"});
+    opening.forEach(x=>x.player.hand=[x.card]);
+    r.players.forEach(p=>p.hand.push(...r.deck.splice(0,13)));
+    const symbolRank=new Map(symbols.map((symbol,index)=>[symbol,index]));
+    const order=[...opening].sort((a,b)=>
+      b.card.rank-a.card.rank ||
+      symbolRank.get(b.card.symbol)-symbolRank.get(a.card.symbol)
+    );
     r.topCard=takeOpeningNumber(r.deck);
     if(!r.topCard)return cb({ok:false,error:"ไม่พบไพ่ตัวเลขสำหรับเปิดเกม"});
-    r.started=true;r.currentTurn=0;
-    log(r,"เริ่มเกม: แจกไพ่คนละ 13 ใบ · สำรับ 208 ใบ (ตัวเลข 156 ใบ + สกิล 52 ใบ)");
+    r.started=true;
+    r.currentTurn=r.players.findIndex(p=>p.id===order[0].player.id);
+    log(r,"เริ่มเกม: ผู้เล่นเปิดไพ่จัดลำดับคนละ 1 ใบ และเก็บไว้ในมือ จากนั้นรับเพิ่มอีก 13 ใบ รวม 14 ใบต่อคน");
+    order.forEach((x,index)=>log(r,"ลำดับที่ "+(index+1)+": "+x.player.name+" เปิด "+cardLabel(x.card)));
     log(r,"ไพ่เปิดโต๊ะ: "+cardLabel(r.topCard));
     send(r);cb({ok:true});
   });
