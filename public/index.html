@@ -1,1 +1,21 @@
-
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>13 CARD BATTLE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui}header{text-align:center;padding:22px;background:linear-gradient(120deg,#312e81,#6b21a8)}main{max-width:850px;margin:auto;padding:14px}.panel{background:#1e293b;border:1px solid #475569;border-radius:14px;padding:15px;margin:12px 0}.row,.hand,.players{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;padding:11px;border-radius:9px}input{background:#0f172a;color:white;border:1px solid #64748b}button{background:#7c3aed;color:white;border:0;font-weight:bold}.card{background:#0f172a;border:1px solid #94a3b8;min-width:66px}.player{background:#0f172a;border:1px solid #64748b;border-radius:9px;padding:9px}small,.muted{color:#cbd5e1}#lobby,#game{display:none}.log{line-height:1.8}
+</style></head><body><header><h1>13 CARD BATTLE</h1>ONLINE · SKILL EDITION STARTER</header><main>
+<section class="panel" id="entry"><h2>สร้างห้อง / เข้าห้อง</h2><div class="row"><input id="name" placeholder="ชื่อผู้เล่น"><button id="create">สร้างห้อง</button></div><hr><div class="row"><input id="code" placeholder="รหัสห้อง"><button id="join">เข้าร่วมห้อง</button></div><p id="msg" class="muted">รองรับ 2–6 คน</p></section>
+<section class="panel" id="lobby"><h2 id="room"></h2><p>ส่งรหัสนี้ให้เพื่อน</p><button id="copy">คัดลอกรหัส</button> <button id="start">เริ่มเกม</button><h3>ผู้เล่น</h3><div id="players" class="players"></div></section>
+<section class="panel" id="game"><h2>โต๊ะเกม</h2><p id="turn"></p><p>ไพ่บนโต๊ะ: <b id="top">-</b></p><h3>ไพ่ในมือคุณ</h3><div id="hand" class="hand"></div><p><button id="pass">ผ่านเทิร์น</button></p><h3>ผู้เล่น</h3><div id="gplayers" class="players"></div><h3>บันทึกเกม</h3><div id="log" class="log"></div></section>
+<section class="panel"><h3>การ์ดสกิลที่บันทึกไว้</h3><p>จะสู้หรอ! · บล็อก · ให้คุณผ่านไปได้เลย · ขอหยิบเพิ่ม 3 ใบ · ถังขยะ</p><p class="muted">รุ่นนี้เป็นต้นแบบออนไลน์: มีห้อง รหัสเชิญ แจกไพ่ 7 ใบ และลงไพ่/ผ่านแบบพื้นฐาน ยังไม่ได้บังคับกติกาการลงไพ่หรือความสามารถสกิลครบถ้วน</p></section></main>
+<script src="/socket.io/socket.io.js"></script><script>
+const s=io(),$=x=>document.getElementById(x);let code="",host=false;
+const emit=(e,d)=>new Promise(res=>s.emit(e,d,r=>res(r||{ok:false,error:"ไม่ตอบกลับ"})));
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("create").onclick=async()=>{let r=await emit("room:create",{name:$("name").value});if(!r.ok)return $("msg").textContent=r.error;code=r.code;host=true;enter()};
+$("join").onclick=async()=>{let r=await emit("room:join",{code:$("code").value.trim().toUpperCase(),name:$("name").value});if(!r.ok)return $("msg").textContent=r.error;code=r.code;enter()};
+function enter(){$("entry").style.display="none";$("lobby").style.display="block";$("room").textContent="ห้อง "+code;$("start").style.display=host?"inline-block":"none"}
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);alert("คัดลอกรหัส "+code+" แล้ว")}catch(e){alert("รหัสห้อง: "+code)}};
+$("start").onclick=async()=>{let r=await emit("game:start",{});if(!r.ok)alert(r.error)};
+$("pass").onclick=async()=>{let r=await emit("turn:pass",{});if(!r.ok)alert(r.error)};
+s.on("room:update",r=>{$("room").textContent="ห้อง "+r.code;$("players").innerHTML=r.players.map(p=>`<div class="player">${esc(p.name)}<br><small>${p.handCount} ใบ · ${p.connected?"ออนไลน์":"หลุด"}</small></div>`).join("");$("gplayers").innerHTML=r.players.map((p,i)=>`<div class="player">${i===r.currentTurn?"▶ ":""}${esc(p.name)}<br><small>${p.handCount} ใบ</small></div>`).join("");$("top").textContent=r.topCard?r.topCard.symbol+"-"+r.topCard.rank:"-";$("turn").textContent="เทิร์น: "+(r.players[r.currentTurn]?.name||"-");$("log").innerHTML=r.log.map(esc).join("<br>");if(r.started){$("lobby").style.display="none";$("game").style.display="block"}});
+s.on("hand:update",h=>{$("hand").innerHTML=h.map(c=>`<button class="card" data-id="${c.id}">${c.symbol}<br>${c.rank}</button>`).join("");document.querySelectorAll(".card").forEach(b=>b.onclick=async()=>{let r=await emit("card:play",{cardId:b.dataset.id});if(!r.ok)alert(r.error)})});
+</script></body></html>
