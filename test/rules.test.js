@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
 const source=fs.readFileSync("server.js","utf8");
-const match=source.match(/function classifyNumberCards\\(cards\\)\\{[\\s\\S]*?\\n\\}/);
+const match=source.match(/function classifyNumberCards\(cards\)\{[\s\S]*?\n\}/);
 assert.ok(match,"classifier exists");
 const classify=vm.runInNewContext("("+match[0].replace("function classifyNumberCards(cards)","function(cards)")+")");
 const c=(rank,symbol="วงรี")=>({type:"number",rank,symbol});
