@@ -1,13 +1,13 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>สิบสองไพ่แบทเทิล | TWELVE CARD BATTLE</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui}header{text-align:center;padding:22px;background:linear-gradient(120deg,#312e81,#6b21a8)}header h1{margin:0 0 6px;font-size:clamp(22px,5vw,34px)}main{max-width:850px;margin:auto;padding:14px}.panel{background:#1e293b;border:1px solid #475569;border-radius:14px;padding:15px;margin:12px 0}.row,.hand,.players{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;padding:11px;border-radius:9px}input{background:#0f172a;color:white;border:1px solid #64748b;min-width:0}button{background:#7c3aed;color:white;border:0;font-weight:bold}.card{background:#0f172a;border:1px solid #94a3b8;min-width:90px;max-width:160px;white-space:normal}.skill{border-color:#fbbf24;background:#422006}.player{background:#0f172a;border:1px solid #64748b;border-radius:9px;padding:9px}small,.muted{color:#cbd5e1}#lobby,#game{display:none}.log{line-height:1.8;overflow-wrap:anywhere}.sub{font-size:13px;color:#e9d5ff}
+*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui}header{text-align:center;padding:22px;background:linear-gradient(120deg,#312e81,#6b21a8)}header h1{margin:0 0 6px;font-size:clamp(22px,5vw,34px)}main{max-width:850px;margin:auto;padding:14px}.panel{background:#1e293b;border:1px solid #475569;border-radius:14px;padding:15px;margin:12px 0}.row,.hand,.players{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;padding:11px;border-radius:9px}input{background:#0f172a;color:white;border:1px solid #64748b;min-width:0}button{background:#7c3aed;color:white;border:0;font-weight:bold}.card{background:#0f172a;border:1px solid #94a3b8;min-width:90px;max-width:160px;white-space:normal}.card.selected{outline:3px solid #facc15;background:#422006}.skill{border-color:#fbbf24;background:#422006}.player{background:#0f172a;border:1px solid #64748b;border-radius:9px;padding:9px}small,.muted{color:#cbd5e1}#lobby,#game{display:none}.log{line-height:1.8;overflow-wrap:anywhere}.sub{font-size:13px;color:#e9d5ff}
 </style></head><body><header><h1>สิบสองไพ่แบทเทิล</h1><div><b>TWELVE CARD BATTLE</b></div><div class="sub">ONLINE CARD GAME · 2–6 PLAYERS</div></header><main>
 <section class="panel" id="entry"><h2>สร้างห้อง / เข้าห้อง</h2><div class="row"><input id="name" placeholder="ชื่อผู้เล่น"><button id="create">สร้างห้อง</button></div><hr><div class="row"><input id="code" placeholder="รหัสห้อง"><button id="join">เข้าร่วมห้อง</button></div><p id="msg" class="muted">รองรับผู้เล่น 2–6 คน</p></section>
 <section class="panel" id="lobby"><h2 id="room"></h2><p>ส่งรหัสนี้ให้เพื่อน</p><button id="copy">คัดลอกรหัส</button> <button id="start">เริ่มเกม</button><h3>ผู้เล่น</h3><div id="players" class="players"></div></section>
-<section class="panel" id="game"><h2>โต๊ะเกม</h2><p id="turn"></p><p>ไพ่บนโต๊ะ: <b id="top">-</b></p><h3>ไพ่ในมือคุณ</h3><div id="hand" class="hand"></div><p><button id="pass">ผ่านเทิร์น</button></p><h3>ผู้เล่น</h3><div id="gplayers" class="players"></div><h3>บันทึกเกม</h3><div id="log" class="log"></div></section>
+<section class="panel" id="game"><h2>โต๊ะเกม</h2><p id="turn"></p><p>ไพ่บนโต๊ะ: <b id="top">-</b></p><h3>ไพ่ในมือคุณ</h3><div id="hand" class="hand"></div><p id="selectionInfo" class="muted">เลือกไพ่ตัวเลข 1–5 ใบ แล้วกดยืนยันลงไพ่</p><p><button id="playSelected">ลงไพ่ที่เลือก</button> <button id="clearSelected">ยกเลิกการเลือก</button> <button id="pass">ผ่านเทิร์น</button></p><h3>ผู้เล่น</h3><div id="gplayers" class="players"></div><h3>บันทึกเกม</h3><div id="log" class="log"></div></section>
 <section class="panel"><h3>ข้อมูลสำรับ</h3><p>ไพ่ตัวเลข 156 ใบ · ไพ่สกิล 52 ใบ · รวม 208 ใบ</p><p class="muted">เริ่มเกม: ผู้เล่นเปิดไพ่ตัวเลขคนละ 1 ใบเพื่อจัดลำดับ ผู้ได้เลขสูงสุดเริ่มก่อน หากเลขเท่ากันให้เทียบอันดับสัญลักษณ์ ไพ่จัดลำดับเก็บไว้ในมือ แล้วแจกเพิ่มอีก 13 ใบ รวม 14 ใบต่อคน</p><p class="muted">สกิล +3 ใช้งานได้แล้ว: กดใช้เพื่อจั่ว 3 ใบโดยไม่จบเทิร์น และใช้ซ้อนกันได้ ส่วนสกิลอื่นกำลังพัฒนา</p></section></main>
 <script src="/socket.io/socket.io.js"></script><script>
-const s=io(),$=x=>document.getElementById(x);let code="",host=false;
+const s=io(),$=x=>document.getElementById(x);let code="",host=false,selectedIds=[];
 const emit=(e,d)=>new Promise(res=>s.emit(e,d,r=>res(r||{ok:false,error:"ไม่ตอบกลับ"})));
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function label(c){return c.type==="skill"?c.name:c.symbol+" · "+c.rank}
@@ -16,18 +16,28 @@ $("join").onclick=async()=>{let r=await emit("room:join",{code:$("code").value.t
 function enter(){$("entry").style.display="none";$("lobby").style.display="block";$("room").textContent="ห้อง "+code;$("start").style.display=host?"inline-block":"none"}
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);alert("คัดลอกรหัส "+code+" แล้ว")}catch(e){alert("รหัสห้อง: "+code)}};
 $("start").onclick=async()=>{let r=await emit("game:start",{});if(!r.ok)alert(r.error)};
-$("pass").onclick=async()=>{let r=await emit("turn:pass",{});if(!r.ok)alert(r.error)};
+$("playSelected").onclick=async()=>{if(!selectedIds.length)return alert("กรุณาเลือกไพ่ก่อน");let r=await emit("card:play",{cardIds:selectedIds});if(!r.ok)return alert(r.error);selectedIds=[];};\n$("clearSelected").onclick=()=>{selectedIds=[];renderHand(window.currentHand||[])};\n$("pass").onclick=async()=>{let r=await emit("turn:pass",{});if(!r.ok)alert(r.error)};
 s.on("room:update",r=>{
  $("room").textContent="ห้อง "+r.code;
  $("players").innerHTML=r.players.map(p=>'<div class="player">'+esc(p.name)+'<br><small>'+p.handCount+' ใบ · '+(p.connected?"ออนไลน์":"หลุด")+'</small></div>').join("");
  $("gplayers").innerHTML=r.players.map((p,i)=>'<div class="player">'+(i===r.currentTurn?"▶ ":"")+esc(p.name)+'<br><small>'+p.handCount+' ใบ</small></div>').join("");
- $("top").textContent=r.topCard?label(r.topCard):"-";
+ $("top").textContent=(r.topCards&&r.topCards.length?r.topCards.map(label).join(" + "):r.topCard?label(r.topCard):"-")+(r.topPlayType?" ["+r.topPlayType+"]":"");
  $("turn").textContent="เทิร์น: "+(r.players[r.currentTurn]?.name||"-");
  $("log").innerHTML=r.log.map(esc).join("<br>");
  if(r.started){$("lobby").style.display="none";$("game").style.display="block"}
 });
-s.on("hand:update",h=>{
- $("hand").innerHTML=h.map(c=>'<button class="card '+(c.type==="skill"?"skill":"")+'" data-id="'+esc(c.id)+'">'+esc(label(c))+'</button>').join("");
- document.querySelectorAll(".card").forEach(b=>b.onclick=async()=>{const card=h.find(c=>c.id===b.dataset.id);const event=card?.type==="skill"?"skill:use":"card:play";let r=await emit(event,{cardId:b.dataset.id});if(!r.ok)alert(r.error)});
-});
+function renderHand(h){
+ window.currentHand=h;
+ $("hand").innerHTML=h.map(c=>'<button class="card '+(c.type==="skill"?"skill ":"")+(selectedIds.includes(c.id)?"selected":"")+'" data-id="'+esc(c.id)+'">'+esc(label(c))+'</button>').join("");
+ $("selectionInfo").textContent="เลือกแล้ว "+selectedIds.length+" ใบ";
+ document.querySelectorAll(".card").forEach(b=>b.onclick=async()=>{
+   const card=h.find(c=>c.id===b.dataset.id);if(!card)return;
+   if(card.type==="skill"){let r=await emit("skill:use",{cardId:card.id});if(!r.ok)alert(r.error);return;}
+   if(selectedIds.includes(card.id))selectedIds=selectedIds.filter(id=>id!==card.id);
+   else if(selectedIds.length<5)selectedIds.push(card.id);
+   else alert("เลือกได้สูงสุด 5 ใบ");
+   renderHand(h);
+ });
+}
+s.on("hand:update",h=>{selectedIds=selectedIds.filter(id=>h.some(c=>c.id===id));renderHand(h)});
 </script></body></html>
