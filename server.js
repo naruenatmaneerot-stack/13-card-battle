@@ -57,7 +57,8 @@ function cardLabel(card){
 function view(r){
   return{
     code:r.code,hostId:r.hostId,started:r.started,currentTurn:r.currentTurn,
-    topCard:r.topCard?{type:r.topCard.type,symbol:r.topCard.symbol,rank:r.topCard.rank,name:r.topCard.name}:null,\n    topCards:(r.topCards||[]).map(c=>({type:c.type,symbol:c.symbol,rank:c.rank,name:c.name})),topPlayType:r.topPlayType||null,
+    topCard:r.topCard?{type:r.topCard.type,symbol:r.topCard.symbol,rank:r.topCard.rank,name:r.topCard.name}:null,
+    topCards:(r.topCards||[]).map(c=>({type:c.type,symbol:c.symbol,rank:c.rank,name:c.name})),topPlayType:r.topPlayType||null,
     players:r.players.map(p=>({id:p.id,name:p.name,handCount:p.hand.length,connected:p.connected,won:!!p.won})),
     winners:r.winners,
     log:r.log.slice(-15)
