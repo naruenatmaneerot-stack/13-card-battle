@@ -13,7 +13,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: node --check server.js
-      - run: node --check <(sed -n '/<script>/,/<\\/script>/p' public/index.html | sed '1d;$d')
+      - run: node -e 'const m=require("fs").readFileSync("public/index.html","utf8").match(/<script>([\\s\\S]*?)<\\/script>/); if(!m) throw Error("inline script missing"); new Function(m[1]);'
       - run: node test/rules.test.js
       - name: Server HTTP smoke test
         run: |
