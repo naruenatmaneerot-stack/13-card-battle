@@ -33,7 +33,7 @@ async function until(fn,timeout=10000){
   const started=await ack(a,"game:start",{});
   assert.equal(started.ok,true,"host starts game");
   await until(()=>hands.get(a.id)?.length===14&&hands.get(b.id)?.length===14);
-  let r=await until(()=>state.get(a.id)?.started&&state.get(a.id).players.length===2);
+  let r=await until(()=>{const v=state.get(a.id);return v?.started&&v.players.length===2?v:null});
   assert.equal(r.players.reduce((n,p)=>n+p.handCount,0),28,"two players receive 14 cards each");
   const leadId=r.players[r.currentTurn].id;
   const lead=clients.find(s=>s.id===leadId);
