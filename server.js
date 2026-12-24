@@ -1,17 +1,120 @@
 const express=require("express"),http=require("http"),{Server}=require("socket.io"),crypto=require("crypto");
-const app=express(),server=http.createServer(app),io=new Server(server);app.use(express.static("public"));
-const rooms=new Map(),symbols="ABCDEFGHIJKLM".split("");
-function deck(){let a=[];for(const s of symbols)for(let n=1;n<=12;n++)a.push({id:crypto.randomUUID(),symbol:s,rank:n});return a.sort(()=>Math.random()-.5)}
-function view(r){return{code:r.code,hostId:r.hostId,started:r.started,currentTurn:r.currentTurn,topCard:r.topCard,players:r.players.map(p=>({id:p.id,name:p.name,handCount:p.hand.length,connected:p.connected})),log:r.log.slice(-15)}}
-function send(r){io.to(r.code).emit("room:update",view(r));for(const p of r.players)io.to(p.id).emit("hand:update",r.started?p.hand:[])}
-function log(r,s){r.log.push(s);if(r.log.length>40)r.log.shift()}
+const app=express(),server=http.createServer(app),io=new Server(server);
+app.use(express.static("public"));
+
+const rooms=new Map();
+const symbols=[
+  "วงรี","วงกลม","สามเหลี่ยม","สี่เหลี่ยม","หัวใจ","หัวใจแบบเหลี่ยม",
+  "ใบหญ้า","ใบโพธิ์","ใบโคเวอร์สี่แฉก","ใบโคเวอร์ห้าแฉก",
+  "ไม้","มีด","ซามูไร"
+];
+const skillTypes=[
+  {id:"fight",name:"จะสู้หรอ!",count:10},
+  {id:"block",name:"บล็อก (BLOCK)",count:16},
+  {id:"pass-free",name:"ให้คุณผ่านไปได้เลย",count:8},
+  {id:"draw-3",name:"ขอหยิบเพิ่ม 3 ใบ (+3)",count:10},
+  {id:"trash",name:"ถังขยะ",count:8}
+];
+function shuffle(cards){
+  for(let i=cards.length-1;i>0;i--){
+    const j=crypto.randomInt(i+1);
+    [cards[i],cards[j]]=[cards[j],cards[i]];
+  }
+  return cards;
+}
+function deck(){
+  const cards=[];
+  for(const symbol of symbols){
+    for(let rank=1;rank<=12;rank++){
+      cards.push({id:crypto.randomUUID(),type:"number",symbol,rank});
+    }
+  }
+  for(const skill of skillTypes){
+    for(let i=0;i<skill.count;i++){
+      cards.push({id:crypto.randomUUID(),type:"skill",skillId:skill.id,name:skill.name});
+    }
+  }
+  return shuffle(cards);
+}
+function takeOpeningNumber(cards){
+  const index=cards.findIndex(c=>c.type==="number");
+  return index<0?null:cards.splice(index,1)[0];
+}
+function cardLabel(card){
+  if(!card)return "-";
+  return card.type==="skill"?card.name:card.symbol+" · "+card.rank;
+}
+function view(r){
+  return{
+    code:r.code,hostId:r.hostId,started:r.started,currentTurn:r.currentTurn,
+    topCard:r.topCard?{type:r.topCard.type,symbol:r.topCard.symbol,rank:r.topCard.rank,name:r.topCard.name}:null,
+    players:r.players.map(p=>({id:p.id,name:p.name,handCount:p.hand.length,connected:p.connected})),
+    log:r.log.slice(-15)
+  };
+}
+function send(r){
+  io.to(r.code).emit("room:update",view(r));
+  for(const p of r.players)io.to(p.id).emit("hand:update",r.started?p.hand:[]);
+}
+function log(r,message){
+  r.log.push(message);
+  if(r.log.length>40)r.log.shift();
+}
 function next(r){r.currentTurn=(r.currentTurn+1)%r.players.length}
+
 io.on("connection",s=>{
- s.on("room:create",({name},cb)=>{let code;do{code=Math.random().toString(36).slice(2,7).toUpperCase()}while(rooms.has(code));let r={code,hostId:s.id,players:[{id:s.id,name:String(name||"เจ้าของห้อง").slice(0,20),hand:[],connected:true}],started:false,currentTurn:0,deck:[],topCard:null,log:[]};rooms.set(code,r);s.join(code);log(r,"สร้างห้องแล้ว");send(r);cb({ok:true,code})});
- s.on("room:join",({code,name},cb)=>{let r=rooms.get(String(code||"").toUpperCase());if(!r)return cb({ok:false,error:"ไม่พบห้อง"});if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});if(r.players.length>=6)return cb({ok:false,error:"ห้องเต็ม"});r.players.push({id:s.id,name:String(name||"ผู้เล่น").slice(0,20),hand:[],connected:true});s.join(r.code);log(r,name+" เข้าร่วมห้อง");send(r);cb({ok:true,code:r.code})});
- s.on("game:start",(_,cb)=>{let r=[...rooms.values()].find(x=>x.hostId===s.id);if(!r)return cb({ok:false,error:"เฉพาะเจ้าของห้อง"});if(r.players.length<2)return cb({ok:false,error:"ต้องมีอย่างน้อย 2 คน"});if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});r.deck=deck();r.players.forEach(p=>p.hand=r.deck.splice(0,7));r.topCard=r.deck.pop();r.started=true;r.currentTurn=0;log(r,"เริ่มเกมและแจกไพ่แล้ว");send(r);cb({ok:true})});
- s.on("card:play",({cardId},cb)=>{let r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});let i=r.players.findIndex(p=>p.id===s.id);if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});let p=r.players[i],j=p.hand.findIndex(c=>c.id===cardId);if(j<0)return cb({ok:false,error:"ไม่พบไพ่"});r.topCard=p.hand.splice(j,1)[0];log(r,p.name+" ลง "+r.topCard.symbol+"-"+r.topCard.rank);next(r);send(r);cb({ok:true})});
- s.on("turn:pass",(_,cb)=>{let r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});let i=r.players.findIndex(p=>p.id===s.id);if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});log(r,r.players[i].name+" ผ่าน");next(r);send(r);cb({ok:true})});
- s.on("disconnect",()=>{for(const r of rooms.values()){let p=r.players.find(x=>x.id===s.id);if(p){p.connected=false;log(r,p.name+" หลุดการเชื่อมต่อ");send(r)}}});
+  s.on("room:create",({name},cb)=>{
+    let code;
+    do{code=crypto.randomBytes(3).toString("hex").slice(0,5).toUpperCase()}while(rooms.has(code));
+    const r={code,hostId:s.id,players:[{id:s.id,name:String(name||"เจ้าของห้อง").slice(0,20),hand:[],connected:true}],started:false,currentTurn:0,deck:[],topCard:null,log:[]};
+    rooms.set(code,r);s.join(code);log(r,"สร้างห้องแล้ว");send(r);cb({ok:true,code});
+  });
+  s.on("room:join",({code,name},cb)=>{
+    const r=rooms.get(String(code||"").toUpperCase());
+    if(!r)return cb({ok:false,error:"ไม่พบห้อง"});
+    if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});
+    if(r.players.length>=6)return cb({ok:false,error:"ห้องเต็ม"});
+    r.players.push({id:s.id,name:String(name||"ผู้เล่น").slice(0,20),hand:[],connected:true});
+    s.join(r.code);log(r,String(name||"ผู้เล่น")+" เข้าร่วมห้อง");send(r);cb({ok:true,code:r.code});
+  });
+  s.on("game:start",(_,cb)=>{
+    const r=[...rooms.values()].find(x=>x.hostId===s.id);
+    if(!r)return cb({ok:false,error:"เฉพาะเจ้าของห้อง"});
+    if(r.players.length<2)return cb({ok:false,error:"ต้องมีอย่างน้อย 2 คน"});
+    if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});
+    r.deck=deck();
+    r.players.forEach(p=>p.hand=r.deck.splice(0,7));
+    r.topCard=takeOpeningNumber(r.deck);
+    if(!r.topCard)return cb({ok:false,error:"ไม่พบไพ่ตัวเลขสำหรับเปิดเกม"});
+    r.started=true;r.currentTurn=0;
+    log(r,"เริ่มเกม: สำรับ 208 ใบ (ตัวเลข 156 ใบ + สกิล 52 ใบ)");
+    log(r,"ไพ่เปิดโต๊ะ: "+cardLabel(r.topCard));
+    send(r);cb({ok:true});
+  });
+  s.on("card:play",({cardId},cb)=>{
+    const r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));
+    if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
+    const i=r.players.findIndex(p=>p.id===s.id);
+    if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});
+    const p=r.players[i],j=p.hand.findIndex(c=>c.id===cardId);
+    if(j<0)return cb({ok:false,error:"ไม่พบไพ่"});
+    if(p.hand[j].type==="skill")return cb({ok:false,error:"ไพ่สกิลมีอยู่ในสำรับแล้ว ระบบความสามารถสกิลกำลังพัฒนา ยังใช้ใบนี้ไม่ได้"});
+    r.topCard=p.hand.splice(j,1)[0];
+    log(r,p.name+" ลง "+cardLabel(r.topCard));
+    next(r);send(r);cb({ok:true});
+  });
+  s.on("turn:pass",(_,cb)=>{
+    const r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));
+    if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
+    const i=r.players.findIndex(p=>p.id===s.id);
+    if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});
+    log(r,r.players[i].name+" ผ่าน");next(r);send(r);cb({ok:true});
+  });
+  s.on("disconnect",()=>{
+    for(const r of rooms.values()){
+      const p=r.players.find(x=>x.id===s.id);
+      if(p){p.connected=false;log(r,p.name+" หลุดการเชื่อมต่อ");send(r)}
+    }
+  });
 });
 server.listen(process.env.PORT||3000,"0.0.0.0");
