@@ -4,7 +4,7 @@ const {io}=require("socket.io-client");
 const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,timeout=10000){
  const end=Date.now()+timeout;
- while(Date.now()<end){const v=fn();if(v)return v;await wait(50)}
+ while(Date.now()<end){const v=await fn();if(v)return v;await wait(50)}
  throw new Error("Timed out waiting for game event");
 }
 (async()=>{
