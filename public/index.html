@@ -16,7 +16,9 @@ $("join").onclick=async()=>{let r=await emit("room:join",{code:$("code").value.t
 function enter(){$("entry").style.display="none";$("lobby").style.display="block";$("room").textContent="ห้อง "+code;$("start").style.display=host?"inline-block":"none"}
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(code);alert("คัดลอกรหัส "+code+" แล้ว")}catch(e){alert("รหัสห้อง: "+code)}};
 $("start").onclick=async()=>{let r=await emit("game:start",{});if(!r.ok)alert(r.error)};
-$("playSelected").onclick=async()=>{if(!selectedIds.length)return alert("กรุณาเลือกไพ่ก่อน");let r=await emit("card:play",{cardIds:selectedIds});if(!r.ok)return alert(r.error);selectedIds=[];};\n$("clearSelected").onclick=()=>{selectedIds=[];renderHand(window.currentHand||[])};\n$("pass").onclick=async()=>{let r=await emit("turn:pass",{});if(!r.ok)alert(r.error)};
+$("playSelected").onclick=async()=>{if(!selectedIds.length)return alert("กรุณาเลือกไพ่ก่อน");let r=await emit("card:play",{cardIds:selectedIds});if(!r.ok)return alert(r.error);selectedIds=[];};
+$("clearSelected").onclick=()=>{selectedIds=[];renderHand(window.currentHand||[])};
+$("pass").onclick=async()=>{let r=await emit("turn:pass",{});if(!r.ok)alert(r.error)};
 s.on("room:update",r=>{
  $("room").textContent="ห้อง "+r.code;
  $("players").innerHTML=r.players.map(p=>'<div class="player">'+esc(p.name)+'<br><small>'+p.handCount+' ใบ · '+(p.connected?"ออนไลน์":"หลุด")+'</small></div>').join("");
