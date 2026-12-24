@@ -48,7 +48,8 @@ function view(r){
   return{
     code:r.code,hostId:r.hostId,started:r.started,currentTurn:r.currentTurn,
     topCard:r.topCard?{type:r.topCard.type,symbol:r.topCard.symbol,rank:r.topCard.rank,name:r.topCard.name}:null,
-    players:r.players.map(p=>({id:p.id,name:p.name,handCount:p.hand.length,connected:p.connected})),
+    players:r.players.map(p=>({id:p.id,name:p.name,handCount:p.hand.length,connected:p.connected,won:!!p.won})),
+    winners:r.winners,
     log:r.log.slice(-15)
   };
 }
@@ -60,13 +61,18 @@ function log(r,message){
   r.log.push(message);
   if(r.log.length>40)r.log.shift();
 }
-function next(r){r.currentTurn=(r.currentTurn+1)%r.players.length}
+function activeIndexes(r){return r.players.map((p,i)=>p.won?-1:i).filter(i=>i>=0)}
+function nextActive(r,from){for(let step=1;step<=r.players.length;step++){const i=(from+step)%r.players.length;if(!r.players[i].won)return i}return -1}
+function allOthersPassed(r){
+  const active=activeIndexes(r).filter(i=>r.players[i].id!==r.lastPlayPlayerId);
+  return active.every(i=>r.passed.includes(r.players[i].id));
+}
 
 io.on("connection",s=>{
   s.on("room:create",({name},cb)=>{
     let code;
     do{code=crypto.randomBytes(3).toString("hex").slice(0,5).toUpperCase()}while(rooms.has(code));
-    const r={code,hostId:s.id,players:[{id:s.id,name:String(name||"เจ้าของห้อง").slice(0,20),hand:[],connected:true}],started:false,currentTurn:0,deck:[],topCard:null,log:[]};
+    const r={code,hostId:s.id,players:[{id:s.id,name:String(name||"เจ้าของห้อง").slice(0,20),hand:[],connected:true}],started:false,currentTurn:0,deck:[],topCard:null,lastPlayPlayerId:null,passed:[],winners:[],log:[]};
     rooms.set(code,r);s.join(code);log(r,"สร้างห้องแล้ว");send(r);cb({ok:true,code});
   });
   s.on("room:join",({code,name},cb)=>{
@@ -96,6 +102,7 @@ io.on("connection",s=>{
     if(!r.topCard)return cb({ok:false,error:"ไม่พบไพ่ตัวเลขสำหรับเปิดเกม"});
     r.started=true;
     r.currentTurn=r.players.findIndex(p=>p.id===order[0].player.id);
+    r.lastPlayPlayerId=order[0].player.id;r.passed=[];r.winners=[];
     log(r,"เริ่มเกม: ผู้เล่นเปิดไพ่จัดลำดับคนละ 1 ใบ และเก็บไว้ในมือ จากนั้นรับเพิ่มอีก 13 ใบ รวม 14 ใบต่อคน");
     order.forEach((x,index)=>log(r,"ลำดับที่ "+(index+1)+": "+x.player.name+" เปิด "+cardLabel(x.card)));
     log(r,"ไพ่เปิดโต๊ะ: "+cardLabel(r.topCard));
@@ -106,7 +113,8 @@ io.on("connection",s=>{
     if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
     const i=r.players.findIndex(p=>p.id===s.id);
     if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});
-    const p=r.players[i],j=p.hand.findIndex(c=>c.id===cardId);
+    const p=r.players[i];if(p.won)return cb({ok:false,error:"คุณชนะแล้ว ไม่ต้องเล่นต่อ"});
+    const j=p.hand.findIndex(c=>c.id===cardId);
     if(j<0)return cb({ok:false,error:"ไม่พบไพ่สกิล"});
     const card=p.hand[j];
     if(card.type!=="skill")return cb({ok:false,error:"ไพ่ใบนี้ไม่ใช่ไพ่สกิล"});
@@ -126,15 +134,29 @@ io.on("connection",s=>{
     if(j<0)return cb({ok:false,error:"ไม่พบไพ่"});
     if(p.hand[j].type==="skill")return cb({ok:false,error:"ไพ่สกิลมีอยู่ในสำรับแล้ว ระบบความสามารถสกิลกำลังพัฒนา ยังใช้ใบนี้ไม่ได้"});
     r.topCard=p.hand.splice(j,1)[0];
+    r.lastPlayPlayerId=p.id;r.passed=[];
     log(r,p.name+" ลง "+cardLabel(r.topCard));
-    next(r);send(r);cb({ok:true});
+    if(p.hand.length===0){p.won=true;r.winners.push(p.name);log(r,p.name+" ไพ่หมดมือและได้อันดับผู้ชนะที่ "+r.winners.length)}
+    const remaining=activeIndexes(r);
+    if(remaining.length<=1){if(remaining.length===1){const last=r.players[remaining[0]];last.won=true;r.winners.push(last.name);log(r,last.name+" ได้อันดับสุดท้าย")}log(r,"เกมจบแล้ว");r.started=false;}
+    else r.currentTurn=nextActive(r,i);
+    send(r);cb({ok:true});
   });
   s.on("turn:pass",(_,cb)=>{
     const r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));
     if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
     const i=r.players.findIndex(p=>p.id===s.id);
     if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});
-    log(r,r.players[i].name+" ผ่าน");next(r);send(r);cb({ok:true});
+    const p=r.players[i];if(p.won)return cb({ok:false,error:"คุณชนะแล้ว"});
+    if(!r.passed.includes(p.id))r.passed.push(p.id);
+    log(r,p.name+" ผ่าน");
+    if(allOthersPassed(r)){
+      const lead=r.players.findIndex(x=>x.id===r.lastPlayPlayerId&&!x.won);
+      r.passed=[];
+      if(lead>=0){r.currentTurn=lead;log(r,r.players[lead].name+" ได้เปิดชุดใหม่")}
+      else r.currentTurn=nextActive(r,i);
+    }else r.currentTurn=nextActive(r,i);
+    send(r);cb({ok:true});
   });
   s.on("disconnect",()=>{
     for(const r of rooms.values()){
