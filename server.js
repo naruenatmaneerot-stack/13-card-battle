@@ -83,11 +83,11 @@ io.on("connection",s=>{
     if(r.players.length<2)return cb({ok:false,error:"ต้องมีอย่างน้อย 2 คน"});
     if(r.started)return cb({ok:false,error:"เกมเริ่มแล้ว"});
     r.deck=deck();
-    r.players.forEach(p=>p.hand=r.deck.splice(0,7));
+    r.players.forEach(p=>p.hand=r.deck.splice(0,13));
     r.topCard=takeOpeningNumber(r.deck);
     if(!r.topCard)return cb({ok:false,error:"ไม่พบไพ่ตัวเลขสำหรับเปิดเกม"});
     r.started=true;r.currentTurn=0;
-    log(r,"เริ่มเกม: สำรับ 208 ใบ (ตัวเลข 156 ใบ + สกิล 52 ใบ)");
+    log(r,"เริ่มเกม: แจกไพ่คนละ 13 ใบ · สำรับ 208 ใบ (ตัวเลข 156 ใบ + สกิล 52 ใบ)");
     log(r,"ไพ่เปิดโต๊ะ: "+cardLabel(r.topCard));
     send(r);cb({ok:true});
   });
