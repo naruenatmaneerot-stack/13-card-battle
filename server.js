@@ -91,6 +91,22 @@ io.on("connection",s=>{
     log(r,"ไพ่เปิดโต๊ะ: "+cardLabel(r.topCard));
     send(r);cb({ok:true});
   });
+  s.on("skill:use",({cardId},cb)=>{
+    const r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));
+    if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
+    const i=r.players.findIndex(p=>p.id===s.id);
+    if(i!==r.currentTurn)return cb({ok:false,error:"ยังไม่ใช่เทิร์นของคุณ"});
+    const p=r.players[i],j=p.hand.findIndex(c=>c.id===cardId);
+    if(j<0)return cb({ok:false,error:"ไม่พบไพ่สกิล"});
+    const card=p.hand[j];
+    if(card.type!=="skill")return cb({ok:false,error:"ไพ่ใบนี้ไม่ใช่ไพ่สกิล"});
+    if(card.skillId!=="draw-3")return cb({ok:false,error:"สกิลนี้ยังอยู่ระหว่างพัฒนา"});
+    p.hand.splice(j,1);
+    const drawn=r.deck.splice(0,3);
+    p.hand.push(...drawn);
+    log(r,p.name+" ใช้ "+card.name+" และจั่ว "+drawn.length+" ใบ (ยังไม่จบเทิร์น)");
+    send(r);cb({ok:true,drawn:drawn.length});
+  });
   s.on("card:play",({cardId},cb)=>{
     const r=[...rooms.values()].find(x=>x.started&&x.players.some(p=>p.id===s.id));
     if(!r)return cb({ok:false,error:"ยังไม่มีเกม"});
